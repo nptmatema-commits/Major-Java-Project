@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Schedule App - Resources</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div class="container">
+    <nav class="nav">
+      <a href="index.html" class="nav-link">Dashboard</a>
+      <a href="events.html" class="nav-link">Events</a>
+      <a href="tasks.html" class="nav-link">Tasks</a>
+      <a href="resources.html" class="nav-link active">Resources</a>
+      <div style="flex-grow:1"></div>
+      <a href="#" onclick="logout()" class="nav-link" style="color:var(--danger)">Logout</a>
+    </nav>
+
+    <div class="card">
+      <h2>Manage Resources</h2>
+      <div style="display:grid; grid-template-columns: 1fr 1fr; gap:1rem">
+        <div>
+          <label>Resource Name</label>
+          <input type="text" id="name" placeholder="John Doe / Projector">
+          <label>Type</label>
+          <select id="type">
+            <option value="HUMAN">Human</option>
+            <option value="EQUIPMENT">Equipment</option>
+            <option value="LOCATION">Location</option>
+          </select>
+        </div>
+        <div>
+          <label>Status</label>
+          <select id="status">
+            <option value="AVAILABLE">Available</option>
+            <option value="BUSY">Busy</option>
+            <option value="OFFLINE">Offline</option>
+          </select>
+          <label>Description</label>
+          <input type="text" id="description" placeholder="Notes...">
+        </div>
+      </div>
+      <button onclick="saveResource()" id="save-btn">Add Resource</button>
+    </div>
+
+    <div class="card">
+      <h3>All Resources</h3>
+      <table id="resources-table">
+        <thead>
+          <tr>
+            <th>Name</th>
+            <th>Type</th>
+            <th>Status</th>
+            <th>Actions</th>
+          </tr>
+        </thead>
+        <tbody id="resources-tbody"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <script>
+    const token = sessionStorage.getItem('token');
+    if (!token) window.location.href = 'login.html';
+
+    async function apiFetch(url, options = {}) {
+      options.headers = { ...options.headers, 'Authorization': 'Bearer ' + token };
+      const res = await fetch(url, options);
+      if (res.status === 401) window.location.href = 'login.html';
+      return res;
+    }
+
+    function logout() {
+      sessionStorage.clear();
+      window.location.href = 'login.html';
+    }
+
+    async function loadResources() {
+      const res = await apiFetch('/api/resources');
+      const resources = await res.json();
+      const tbody = document.getElementById('resources-tbody');
+      tbody.innerHTML = '';
+      
+      resources.forEach(r => {
+        const tr = document.createElement('tr');
+        tr.innerHTML = `
+          <td>${r.name}</td>
+          <td>${r.type}</td>
+          <td>${r.status}</td>
+          <td>
+            <button onclick="deleteResource(${r.id})" style="padding:0.25rem 0.5rem; font-size:0.75rem; background:var(--danger)">Del</button>
+          </td>
+        `;
+        tbody.appendChild(tr);
+      });
+    }
+
+    async function saveResource() {
+      const resource = {
+        name: document.getElementById('name').value,
+        type: document.getElementById('type').value,
+        status: document.getElementById('status').value,
+        description: document.getElementById('description').value
+      };
+
+      const res = await apiFetch('/api/resources', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(resource)
+      });
+
+      if (res.ok) loadResources();
+    }
+
+    async function deleteResource(id) {
+      if (confirm('Delete this resource?')) {
+        await apiFetch(`/api/resources/${id}`, { method: 'DELETE' });
+        loadResources();
+      }
+    }
+
+    loadResources();
+  </script>
+</body>
+</html>

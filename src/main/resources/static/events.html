@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Schedule App - Events</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div class="container">
+    <nav class="nav">
+      <a href="index.html" class="nav-link">Dashboard</a>
+      <a href="events.html" class="nav-link active">Events</a>
+      <a href="tasks.html" class="nav-link">Tasks</a>
+      <a href="resources.html" class="nav-link">Resources</a>
+      <div style="flex-grow:1"></div>
+      <a href="#" onclick="logout()" class="nav-link" style="color:var(--danger)">Logout</a>
+    </nav>
+
+    <div class="card">
+      <h2>Manage Events</h2>
+      <div style="display:grid; grid-template-columns: 1fr 1fr; gap:1rem">
+        <div>
+          <label>Event Title</label>
+          <input type="text" id="title" placeholder="What's happening?">
+          <label>Description</label>
+          <textarea id="description" placeholder="Details..."></textarea>
+        </div>
+        <div>
+          <label>Start Time</label>
+          <input type="datetime-local" id="startTime">
+          <label>End Time</label>
+          <input type="datetime-local" id="endTime">
+        </div>
+      </div>
+      <button onclick="saveEvent()" id="save-btn">Add Event</button>
+    </div>
+
+    <div class="card">
+      <h3>Your Events</h3>
+      <table id="events-table">
+        <thead>
+          <tr>
+            <th>Title</th>
+            <th>Start</th>
+            <th>End</th>
+            <th>Actions</th>
+          </tr>
+        </thead>
+        <tbody id="events-tbody"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <script>
+    const token = sessionStorage.getItem('token');
+    if (!token) window.location.href = 'login.html';
+
+    async function apiFetch(url, options = {}) {
+      options.headers = { ...options.headers, 'Authorization': 'Bearer ' + token };
+      const res = await fetch(url, options);
+      if (res.status === 401) window.location.href = 'login.html';
+      return res;
+    }
+
+    function logout() {
+      sessionStorage.clear();
+      window.location.href = 'login.html';
+    }
+
+    let editingId = null;
+
+    async function loadEvents() {
+      const res = await apiFetch('/api/events');
+      const events = await res.json();
+      const tbody = document.getElementById('events-tbody');
+      tbody.innerHTML = '';
+      
+      events.forEach(e => {
+        const tr = document.createElement('tr');
+        tr.innerHTML = `
+          <td>${e.title}</td>
+          <td>${new Date(e.startTime).toLocaleString()}</td>
+          <td>${new Date(e.endTime).toLocaleString()}</td>
+          <td>
+            <button onclick="editEvent(${e.id})" style="padding:0.25rem 0.5rem; font-size:0.75rem">Edit</button>
+            <button onclick="deleteEvent(${e.id})" style="padding:0.25rem 0.5rem; font-size:0.75rem; background:var(--danger)">Del</button>
+          </td>
+        `;
+        tbody.appendChild(tr);
+      });
+    }
+
+    async function saveEvent() {
+      const event = {
+        title: document.getElementById('title').value,
+        description: document.getElementById('description').value,
+        startTime: document.getElementById('startTime').value,
+        endTime: document.getElementById('endTime').value,
+        category: 'GENERAL'
+      };
+
+      const method = editingId ? 'PUT' : 'POST';
+      const url = editingId ? `/api/events/${editingId}` : '/api/events';
+
+      const res = await apiFetch(url, {
+        method,
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(event)
+      });
+
+      if (res.ok) {
+        editingId = null;
+        document.getElementById('save-btn').textContent = 'Add Event';
+        loadEvents();
+        // clear inputs
+      } else {
+        const err = await res.text();
+        alert(err);
+      }
+    }
+
+    async function deleteEvent(id) {
+      if (confirm('Delete this event?')) {
+        await apiFetch(`/api/events/${id}`, { method: 'DELETE' });
+        loadEvents();
+      }
+    }
+
+    loadEvents();
+  </script>
+</body>
+</html>

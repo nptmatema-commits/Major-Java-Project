@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Schedule App - Login</title>
+  <link rel="stylesheet" href="style.css">
+  <style>
+    .login-container { max-width: 400px; margin: 100px auto; }
+    .auth-tabs { display: flex; gap: 1rem; margin-bottom: 1.5rem; }
+    .auth-tab { cursor: pointer; color: var(--text-dim); }
+    .auth-tab.active { color: var(--primary); border-bottom: 2px solid var(--primary); }
+  </style>
+</head>
+<body>
+  <div class="container login-container">
+    <div class="card">
+      <h1 style="text-align:center">Schedule App</h1>
+      <div class="auth-tabs">
+        <span id="tab-login" class="auth-tab active" onclick="setMode('login')">Login</span>
+        <span id="tab-register" class="auth-tab" onclick="setMode('register')">Register</span>
+      </div>
+      
+      <div id="auth-form">
+        <label>Username</label>
+        <input type="text" id="username" placeholder="Enter username">
+        <label>Password</label>
+        <input type="password" id="password" placeholder="Enter password">
+        <button onclick="handleSubmit()" style="width:100%" id="submit-btn">Login</button>
+      </div>
+      <p id="message" style="margin-top:1rem; text-align:center; font-size:0.875rem"></p>
+    </div>
+  </div>
+
+  <script>
+    let mode = 'login';
+    function setMode(newMode) {
+      mode = newMode;
+      document.getElementById('tab-login').classList.toggle('active', mode === 'login');
+      document.getElementById('tab-register').classList.toggle('active', mode === 'register');
+      document.getElementById('submit-btn').textContent = mode === 'login' ? 'Login' : 'Register';
+    }
+
+    async function handleSubmit() {
+      const username = document.getElementById('username').value;
+      const password = document.getElementById('password').value;
+      const endpoint = mode === 'login' ? '/api/auth/login' : '/api/auth/register';
+      
+      try {
+        const res = await fetch(endpoint, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ username, password })
+        });
+        
+        if (res.ok) {
+          if (mode === 'login') {
+            const data = await res.json();
+            sessionStorage.setItem('token', data.token);
+            sessionStorage.setItem('username', data.username);
+            window.location.href = 'index.html';
+          } else {
+            document.getElementById('message').textContent = 'Registered! Please login.';
+            document.getElementById('message').style.color = 'var(--success)';
+            setMode('login');
+          }
+        } else {
+          const err = await res.text();
+          document.getElementById('message').textContent = err || 'Auth failed';
+          document.getElementById('message').style.color = 'var(--danger)';
+        }
+      } catch (e) {
+        document.getElementById('message').textContent = 'Connection error';
+      }
+    }
+  </script>
+</body>
+</html>

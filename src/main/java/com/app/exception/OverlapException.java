@@ -1,0 +1,7 @@
+package com.app.exception;
+
+public class OverlapException extends RuntimeException {
+    public OverlapException(String message) {
+        super(message);
+    }
+}

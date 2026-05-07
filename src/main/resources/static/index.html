@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Schedule App - Dashboard</title>
+  <link rel="stylesheet" href="style.css">
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+</head>
+<body>
+  <div class="container">
+    <nav class="nav">
+      <a href="index.html" class="nav-link active">Dashboard</a>
+      <a href="events.html" class="nav-link">Events</a>
+      <a href="tasks.html" class="nav-link">Tasks</a>
+      <a href="resources.html" class="nav-link">Resources</a>
+      <div style="flex-grow:1"></div>
+      <a href="#" onclick="logout()" class="nav-link" style="color:var(--danger)">Logout</a>
+    </nav>
+
+    <header style="margin-bottom:2rem">
+      <h1>Dashboard</h1>
+      <p id="welcome-msg" class="text-dim">Loading your summary...</p>
+    </header>
+
+    <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 1.5rem;">
+      <div class="card">
+        <h3>Task Distribution</h3>
+        <canvas id="taskChart" width="400" height="400"></canvas>
+      </div>
+      <div class="card">
+        <h3>Quick Stats</h3>
+        <div id="stats-container"></div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const token = sessionStorage.getItem('token');
+    if (!token) window.location.href = 'login.html';
+
+    async function apiFetch(url) {
+      const res = await fetch(url, {
+        headers: { 'Authorization': 'Bearer ' + token }
+      });
+      if (res.status === 401) window.location.href = 'login.html';
+      return res.json();
+    }
+
+    function logout() {
+      sessionStorage.clear();
+      window.location.href = 'login.html';
+    }
+
+    async function loadDashboard() {
+      document.getElementById('welcome-msg').textContent = `Welcome back, ${sessionStorage.getItem('username')}!`;
+      
+      const stats = await apiFetch('/api/analytics');
+      
+      // Render Stats
+      const statsHtml = `
+        <div style="margin-top:1rem">
+          <p>Total Tasks: <strong>${stats.totalTasks}</strong></p>
+          <p>Pending: <span style="color:var(--primary)">${stats.taskStatusCounts.PENDING || 0}</span></p>
+          <p>Completed: <span style="color:var(--success)">${stats.taskStatusCounts.COMPLETED || 0}</span></p>
+          <p>Overdue: <span style="color:var(--danger)">${stats.taskStatusCounts.OVERDUE || 0}</span></p>
+          <hr style="margin:1rem 0; border:0; border-top:1px solid var(--border)">
+          <p>Total Events: <strong>${stats.totalEvents}</strong></p>
+        </div>
+      `;
+      document.getElementById('stats-container').innerHTML = statsHtml;
+
+      // Render Chart
+      const ctx = document.getElementById('taskChart').getContext('2d');
+      new Chart(ctx, {
+        type: 'doughnut',
+        data: {
+          labels: Object.keys(stats.taskStatusCounts),
+          datasets: [{
+            data: Object.values(stats.taskStatusCounts),
+            backgroundColor: ['#3b82f6', '#22c55e', '#ef4444', '#f59e0b'],
+            borderWidth: 0
+          }]
+        },
+        options: { plugins: { legend: { position: 'bottom', labels: { color: '#f8fafc' } } } }
+      });
+    }
+
+    loadDashboard();
+  </script>
+</body>
+</html>
